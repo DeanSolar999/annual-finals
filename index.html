@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>死滅洄游 新春羽球咒術戰 - THE CULLING GAME</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        :root {
+            /* 賽博龐克電競色系 */
+            --bg-dark: #050508;
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff00ff;
+            
+            /* 等級對應色 (藍/黃/紅/綠) */
+            --color-special: #00aaff; 
+            --color-g1: #fffb00;      
+            --color-g2: #ff2a2a;      
+            --color-g3: #39ff14;      
+            
+            /* 玻璃擬態與電競框線 */
+            --glass-bg: rgba(10, 12, 20, 0.85);
+            --glass-border: rgba(0, 243, 255, 0.15);
+            
+            /* 安全的繁體中文字體庫 */
+            --font-main: 'Noto Serif TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            --font-title: 'Noto Serif TC', 'DFKai-SB', 'BiauKai', serif;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background-color: var(--bg-dark); 
+            background-image: radial-gradient(circle at 50% 10%, #0c0f1a 0%, #050508 80%);
+            color: #e0e0e0; font-family: var(--font-main); 
+            margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; position: relative;
+            padding-bottom: 90px; 
+        }
+
+        /* 全域材質：監視器掃描線 */
+        body::before {
+            content: ''; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 3px 100%; z-index: 9999; pointer-events: none; opacity: 0.3;
+        }
+
+        .cyber-grid-floor { display: none; }
+        .cyber-city-bg { 
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 100vh; z-index: -2; pointer-events: none;
+            background-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop'); 
+            background-size: cover; background-position: center bottom; opacity: 0.25; 
+            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.8) 40%, black 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.8) 40%, black 100%);
+            mix-blend-mode: screen; filter: saturate(1.5) contrast(1.2);
+        }
+        
+        .giant-watermark {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: var(--font-title); font-weight: 900; font-size: 80vw; 
+            color: transparent; -webkit-text-stroke: 2px var(--neon-cyan);
+            opacity: 0.03; z-index: -1; pointer-events: none; white-space: nowrap;
+        }
+
+        #loadingOverlay { display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-dark); z-index: 10000; align-items: center; justify-content: center; flex-direction: column; }
+        .loader-text { color: var(--neon-cyan); font-family: var(--font-title); font-weight: 900; font-size: 2rem; animation: cyberBreathe 1.5s infinite alternate; letter-spacing: 10px; text-shadow: 0 0 15px var(--neon-cyan); }
+
+        .sticky-controls { position: sticky; top: 0; z-index: 1000; background: linear-gradient(to bottom, rgba(5,5,8,0.98) 50%, rgba(5,5,8,0)); padding-bottom: 15px; backdrop-filter: blur(5px);}
+        .header-box { 
+            padding: 25px 0 10px 0; position: relative; 
+            border-bottom: 1px solid var(--glass-border); box-shadow: 0 5px 20px rgba(0, 243, 255, 0.05);
+            transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1); overflow: hidden; max-height: 250px; opacity: 1;
+        }
+        .header-box.scrolled-hide { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; border-bottom: none; }
+        .title-card { 
+            font-family: var(--font-title); font-weight: 900; font-size: clamp(1.8rem, 7vw, 3.5rem); 
+            color: #fff; text-align: center; margin: 0; line-height: 1.1; padding: 0 10px; letter-spacing: 4px;
+        }
+        .sub-title { font-family: var(--font-main); font-size: 0.75rem; color: var(--neon-cyan); opacity: 0.8; letter-spacing: 4px; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 5px; font-weight: 900; }
+        .sub-title::before, .sub-title::after { content: ""; display: block; width: 20px; height: 1px; background: var(--neon-cyan); box-shadow: 0 0 5px var(--neon-cyan);}
+
+        .mode-switch { display: flex; justify-content: center; gap: 10px; margin: 15px 0; }
+        .mode-btn { background: rgba(0, 243, 255, 0.02); border: 1px solid rgba(0, 243, 255, 0.2); color: #888; padding: 8px 20px; font-weight: 900; font-family: var(--font-main); font-size: 0.95rem; cursor: pointer; transition: 0.3s; letter-spacing: 2px; border-radius: 4px; position: relative; overflow: hidden;}
+        .mode-btn.active { color: #fff; border-color: var(--neon-cyan); box-shadow: inset 0 0 10px rgba(0, 243, 255, 0.1); background: rgba(0, 243, 255, 0.1); text-shadow: 0 0 5px var(--neon-cyan);}
+        .mode-btn.active::after { content:''; position:absolute; bottom:0; left:0; width:100%; height:2px; background:var(--neon-cyan); box-shadow:0 0 10px var(--neon-cyan); }
+        
+        .filter-container { width: 100%; padding: 0 10px; display: flex; justify-content: center; }
+        .filter-group { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; max-width: 700px; }
+        .filter-btn { background: transparent; border: 1px solid #333; color: #666; padding: 6px 12px; cursor: pointer; font-size: 0.8rem; transition: 0.2s; flex: 1 1 auto; text-align: center; font-weight: 900; letter-spacing: 2px; font-family: var(--font-main); border-radius: 2px;}
+        .filter-btn.active { color: #fff !important; transform: scale(1.02); }
+        .btn-all.active { border-color: #fff; background: rgba(255,255,255,0.05); }
+        .btn-special.active { border-color: var(--color-special); background: rgba(0, 170, 255, 0.1); }
+        .btn-g1.active { border-color: var(--color-g1); background: rgba(255, 251, 0, 0.1); }
+        .btn-g2.active { border-color: var(--color-g2); background: rgba(255, 42, 42, 0.1); }
+        .btn-g3.active { border-color: var(--color-g3); background: rgba(57, 255, 20, 0.1); }
+
+        .view-section { animation: fadeIn 0.4s both; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        .sticky-footer {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: rgba(5, 5, 8, 0.98); backdrop-filter: blur(10px); border-top: 1px solid var(--glass-border);
+            display: flex; justify-content: space-around; align-items: center; padding: 10px 0; z-index: 1000;
+        }
+        .footer-clan { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; border-right: 1px solid rgba(255,255,255,0.05); }
+        .footer-clan:last-child { border-right: none; }
+        .footer-clan-name { font-size: 0.75rem; color: #888; margin-bottom: 2px; font-weight: 900; letter-spacing: 2px; font-family: var(--font-main); }
+        .footer-clan-score { font-family: var(--font-title); font-weight: 900; font-size: 1.8rem; line-height: 1; }
+        .fc-gojo .footer-clan-name { color: var(--neon-cyan); } .fc-gojo .footer-clan-score { color: #fff; text-shadow: 0 0 10px var(--neon-cyan); }
+        .fc-zenin .footer-clan-name { color: var(--neon-green); } .fc-zenin .footer-clan-score { color: #fff; text-shadow: 0 0 10px var(--neon-green); }
+        .fc-kamo .footer-clan-name { color: var(--neon-magenta); } .fc-kamo .footer-clan-score { color: #fff; text-shadow: 0 0 10px var(--neon-magenta); }
+
+        @keyframes cursedEnergyBreathe {
+            0% { box-shadow: 0 0 15px rgba(189, 0, 255, 0.05), inset 0 0 10px rgba(189, 0, 255, 0.02); border-color: rgba(189, 0, 255, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(189, 0, 255, 0.2), inset 0 0 15px rgba(189, 0, 255, 0.1); border-color: rgba(189, 0, 255, 0.5); }
+            100% { box-shadow: 0 0 15px rgba(189, 0, 255, 0.05), inset 0 0 10px rgba(189, 0, 255, 0.02); border-color: rgba(189, 0, 255, 0.2); }
+        }
+        @keyframes gojoBreathe { 50% { box-shadow: 0 0 25px rgba(0, 243, 255, 0.2), inset 0 0 15px rgba(0, 243, 255, 0.1); border-color: rgba(0, 243, 255, 0.5); } }
+        @keyframes zeninBreathe { 50% { box-shadow: 0 0 25px rgba(57, 255, 20, 0.2), inset 0 0 15px rgba(57, 255, 20, 0.1); border-color: rgba(57, 255, 20, 0.5); } }
+        @keyframes kamoBreathe { 50% { box-shadow: 0 0 25px rgba(255, 0, 255, 0.2), inset 0 0 15px rgba(255, 0, 255, 0.1); border-color: rgba(255, 0, 255, 0.5); } }
+
+        @keyframes breatheSpecial { 50% { box-shadow: 0 0 25px rgba(0, 170, 255, 0.25), inset 0 0 15px rgba(0, 170, 255, 0.1); border-color: rgba(0, 170, 255, 0.5); } }
+        @keyframes breatheG1 { 50% { box-shadow: 0 0 25px rgba(255, 251, 0, 0.25), inset 0 0 15px rgba(255, 251, 0, 0.1); border-color: rgba(255, 251, 0, 0.5); } }
+        @keyframes breatheG2 { 50% { box-shadow: 0 0 25px rgba(255, 42, 42, 0.25), inset 0 0 15px rgba(255, 42, 42, 0.1); border-color: rgba(255, 42, 42, 0.5); } }
+        @keyframes breatheG3 { 50% { box-shadow: 0 0 25px rgba(57, 255, 20, 0.25), inset 0 0 15px rgba(57, 255, 20, 0.1); border-color: rgba(57, 255, 20, 0.5); } }
+
+        /* 家族榜 (Clan View) */
+        .clan-wrapper { max-width: 800px; margin: 15px auto; padding: 0 15px; display: flex; flex-direction: column; gap: 20px; }
+        .clan-card { background: rgba(15,18,25,0.85); padding: 20px 15px; position: relative; border: 1px solid #222; border-radius: 8px; overflow: hidden; animation: cursedEnergyBreathe 4s infinite ease-in-out; }
+        .clan-gojo { animation-name: gojoBreathe; } .clan-zenin { animation-name: zeninBreathe; } .clan-kamo { animation-name: kamoBreathe; }
+        .clan-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; position: relative; z-index: 1;}
+        .clan-name { font-size: 2rem; font-family: var(--font-title); font-weight: 900; color: #fff; letter-spacing: 2px; }
+        .clan-gojo .clan-name { text-shadow: 0 0 10px var(--neon-cyan); } .clan-zenin .clan-name { text-shadow: 0 0 10px var(--neon-green); } .clan-kamo .clan-name { text-shadow: 0 0 10px var(--neon-magenta); }
+        .clan-desc { color: #aaa; font-size: 0.8rem; margin-top: 5px; font-weight: bold; letter-spacing: 1px;}
+        .clan-score-wrap { text-align: right; }
+        .clan-score-label { font-size: 0.65rem; color: #888; font-weight: bold; letter-spacing: 2px; margin-bottom: -2px;}
+        .clan-score { font-size: 3rem; font-family: var(--font-title); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 10px currentColor; }
+        
+        .bar-bg { width: 100%; height: 4px; background: #111; overflow: hidden; border-radius: 2px; position: relative; z-index: 1;}
+        .bar-fill { height: 100%; width: 0%; transition: width 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative; }
+        .clan-gojo .bar-fill { background: var(--neon-cyan); box-shadow: 0 0 10px var(--neon-cyan); }
+        .clan-zenin .bar-fill { background: var(--neon-green); box-shadow: 0 0 10px var(--neon-green); }
+        .clan-kamo .bar-fill { background: var(--neon-magenta); box-shadow: 0 0 10px var(--neon-magenta); }
+
+        .clan-members-wrapper { 
+            margin-top: 20px; padding: 15px; position: relative; z-index: 1; 
+            background: rgba(0, 0, 0, 0.5); border-radius: 6px;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.8);
+        }
+        .clan-members-title { font-size: 0.7rem; color: #666; letter-spacing: 2px; margin-bottom: 10px; font-weight: 900; }
+        .clan-members-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .clan-member-badge { 
+            display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.03); 
+            padding: 4px 10px; border-left: 2px solid currentColor; border-radius: 0 4px 4px 0; 
+            font-family: var(--font-main); font-size: 0.8rem; font-weight: bold; 
+            transition: 0.2s; cursor: default;
+        }
+        .cm-name { color: #ccc; }
+        .cm-score { font-family: var(--font-title); font-size: 0.95rem; text-shadow: 0 0 5px currentColor; }
+
+        /* -------------------------------------
+           個人死滅榜 表格 & 卡片
+           ------------------------------------- */
+        .ladder-wrapper { max-width: 1200px; margin: 0 auto; padding: 10px; position:relative; z-index:1; }
+        table { width: 100%; border-spacing: 0 8px; border-collapse: separate; table-layout: fixed; }
+        thead th { color: #666; font-size: 0.65rem; padding: 8px 5px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.1); letter-spacing: 2px; }
+        .col-rank { width: 12%; text-align: center; } .col-pilot { width: 62%; text-align: left; padding-left: 5px; } .col-clan-score { width: 13%; text-align: center; } .col-sync { width: 13%; text-align: center; }
+        
+        tbody.list-view tr { background: rgba(15,18,25,0.7); cursor: pointer; display: table-row; transition: transform 0.2s, background-color 0.2s; animation: fadeIn 0.4s both; backdrop-filter: blur(5px); }
+        tbody.list-view td { padding: 10px 8px; vertical-align: middle; border-top: 1px solid transparent; border-bottom: 1px solid transparent;}
+        tbody.list-view td:first-child { border-left: 1px solid var(--glass-border); border-top-left-radius: 6px; border-bottom-left-radius: 6px;}
+        tbody.list-view td:last-child { border-right: 1px solid var(--glass-border); border-top-right-radius: 6px; border-bottom-right-radius: 6px;}
+        
+        tbody.card-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; padding: 5px; }
+        tbody.card-view tr { 
+            display: flex; flex-direction: column; background: rgba(15,18,25,0.85); backdrop-filter: blur(8px); 
+            position: relative; padding: 35px 15px 15px 15px; animation: fadeIn 0.5s both; 
+            border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; height: auto; overflow: hidden; cursor: pointer; 
+            transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+        tbody.card-view td { display: block; width: 100%; border: none; text-align: left; padding: 0; }
+        tbody.card-view .col-rank, tbody.card-view .col-clan-score, tbody.card-view .col-sync { display: none !important; }
+        
+        tbody.list-view .card-only { display: none !important; } tbody.card-view .list-only { display: none !important; }
+
+        .card-rank-ribbon {
+            position: absolute; top: 0; left: 0; padding: 4px 15px 4px 10px; font-family: var(--font-title); font-weight: 900; font-size: 1.1rem; clip-path: polygon(0 0, 100% 0, 80% 100%, 0% 100%); z-index: 10; letter-spacing: 1px; box-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+        }
+        
+        .card-corner { position: absolute; width: 8px; height: 8px; border: 1px solid transparent; z-index: 10; pointer-events: none; opacity: 0.4; }
+        .corner-tl { top: 6px; left: 6px; border-top-color: currentColor; border-left-color: currentColor; } .corner-tr { top: 6px; right: 6px; border-top-color: currentColor; border-right-color: currentColor; } .corner-bl { bottom: 6px; left: 6px; border-bottom-color: currentColor; border-left-color: currentColor; } .corner-br { bottom: 6px; right: 6px; border-bottom-color: currentColor; border-right-color: currentColor; }
+
+        .team-badge, .domain-badge { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.7rem; padding: 3px 8px; font-weight: 900; letter-spacing: 1px; line-height: 1; background: rgba(255,255,255,0.05); color: currentColor; border: 1px solid currentColor; font-family: var(--font-main); border-radius: 2px; position: relative; flex-shrink: 0; z-index: 2; }
+        .stamp-badge { display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; padding: 2px 6px; font-weight: 900; letter-spacing: 2px; color: #ff4d4d; border: 1px solid #ff4d4d; border-radius: 3px; font-family: var(--font-title); transform: rotate(-5deg); opacity: 0.8; z-index: 2; }
+        .badge-special { color: var(--color-special); } .badge-g1 { color: var(--color-g1); } .badge-g2 { color: var(--color-g2); } .badge-g3 { color: var(--color-g3); }
+
+        .card-name-area { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; position: relative; z-index: 2; }
+        .card-avatar-wrapper { position: relative; width: 55px; height: 55px; flex-shrink: 0; clip-path: polygon(15% 0, 100% 0, 85% 100%, 0 100%); border: 1px solid currentColor; background: #000; }
+        .card-avatar { width: 100%; height: 100%; object-fit: cover; filter: grayscale(0.2) contrast(1.1); }
+        .card-name { font-family: var(--font-title); font-weight: 900; font-size: 1.6rem; color: #fff; letter-spacing: 2px; line-height: 1; margin: 0;}
+        
+        .energy-bar-container { 
+            width: 100%; height: 6px; background: rgba(0,0,0,0.8); margin: 5px 0 12px 0; 
+            position: relative; z-index: 2; border-radius: 1px; overflow: hidden; 
+        }
+        .energy-fill { 
+            height: 100%; transition: 1s ease; position: relative;
+            mask-image: repeating-linear-gradient(to right, #000 0, #000 4px, transparent 4px, transparent 6px);
+            -webkit-mask-image: repeating-linear-gradient(to right, #000 0, #000 4px, transparent 4px, transparent 6px);
+        }
+        .energy-fill::before { content: ''; position: absolute; right: 0; top: -3px; width: 3px; height: 10px; background: #fff; box-shadow: 0 0 10px currentColor, 0 0 5px #fff; border-radius: 2px; }
+        
+        .stats-hud { display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 10px; position: relative; z-index: 2; }
+        .hud-label { font-size: 0.7rem; color: #666; font-weight: bold; font-family: var(--font-main); letter-spacing: 1px; display: flex; flex-direction: column; gap: 3px;}
+        .hud-val { font-size: 1.6rem; font-family: var(--font-title); font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 0 5px currentColor;}
+
+        .list-avatar { width: 40px; height: 40px; border-radius: 0; border: 1px solid; background: #000; object-fit: cover; clip-path: polygon(15% 0, 100% 0, 85% 100%, 0 100%); }
+        .rank-badge-box { display: flex; justify-content: center; align-items: center; width: 35px; height: 35px; font-family: var(--font-title); font-weight: 900; font-size: 1.2rem; color: #555; margin: 0 auto; transition: 0.3s; }
+        .rank-1-style { font-size: 1.6rem; color: #fff; text-shadow: 0 0 10px currentColor; transform: scale(1.1); }
+        .rank-top5-style { font-size: 1.4rem; color: #fff; text-shadow: 0 0 8px currentColor; }
+        .rank-top10-style { font-size: 1.3rem; color: #fff; text-shadow: 0 0 5px currentColor; }
+        .list-name { font-family: var(--font-title); font-weight: 900; font-size: 1.3rem; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; letter-spacing: 1px; }
+        .list-clan-score { font-family: var(--font-main); font-size: 1rem; font-weight: 900; color: #777; text-align: center; }
+        .list-score { font-family: var(--font-title); font-weight: 900; font-size: 1.5rem; color: #fff; text-align: center; text-shadow: 0 0 8px currentColor;}
+
+        /* =========================================
+           🔥 3D 領域展開 (Modal) - 排版進化版 🔥
+           ========================================= */
+        .modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; align-items: center; justify-content: center; backdrop-filter: blur(10px); cursor: pointer; }
+        .modal.flash-active { animation: domainFlash 0.5s ease-out forwards; }
+        @keyframes domainFlash {
+            0% { background-color: rgba(5,5,8,0.9); } 15% { background-color: rgba(255,255,255,0.1); } 100% { background-color: rgba(5,5,8,0.95); }
+        }
+        
+        .modal[data-rank-bg="1"] { background: radial-gradient(circle at center, rgba(255, 0, 255, 0.1) 0%, rgba(5,5,8,0.95) 80%); } 
+        .modal[data-rank-bg="top5"] { background: radial-gradient(circle at center, rgba(0, 243, 255, 0.1) 0%, rgba(5,5,8,0.95) 90%); } 
+        
+        .modal-card-wrapper { 
+            width: 90vw; max-width: 340px; 
+            height: 78vh; max-height: 640px; min-height: 520px;
+            perspective: 1500px; cursor: default;
+            animation: cardEntrance 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative;
+        }
+        @keyframes cardEntrance { from { transform: scale(0.95) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        
+        .card-flipper {
+            width: 100%; height: 100%; position: relative;
+            transition: transform 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+        }
+        .modal-card-wrapper.is-flipped .card-flipper { transform: rotateY(180deg); }
+        
+        .card-face {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            backface-visibility: hidden; -webkit-backface-visibility: hidden;
+            background: rgba(12,14,20,0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.9);
+        }
+        
+        .card-front { z-index: 2; pointer-events: auto; }
+        .card-back { transform: rotateY(180deg); z-index: 1; pointer-events: none; }
+        .modal-card-wrapper.is-flipped .card-front { z-index: 1; pointer-events: none; }
+        .modal-card-wrapper.is-flipped .card-back { z-index: 2; pointer-events: auto; }
+
+        .card-face.grade-special { animation: breatheSpecial 4s infinite ease-in-out; }
+        .card-face.grade-g1 { animation: breatheG1 4s infinite ease-in-out; }
+        .card-face.grade-g2 { animation: breatheG2 4s infinite ease-in-out; }
+        .card-face.grade-g3 { animation: breatheG3 4s infinite ease-in-out; }
+        
+        .close-modal { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; cursor: pointer; z-index: 100; transition: 0.2s; border: 1px solid rgba(255,255,255,0.1); color: #aaa; border-radius: 4px;}
+        .close-modal:active { transform: scale(0.95); background: #fff; color: #000; }
+        
+        /* 🔥 1. 頭像區塊巨幅擴充 🔥 */
+        .card-visual-area { 
+            height: 28%; min-height: 160px; position: relative; 
+            display: flex; align-items: flex-end; justify-content: center; 
+            overflow: hidden; background: transparent; border-bottom: 1px solid rgba(255,255,255,0.05); 
+        }
+        .avatar-glow-base {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 50%;
+            background: linear-gradient(to top, currentColor, transparent);
+            opacity: 0.4; z-index: 1; pointer-events: none;
+        }
+        /* 去背大頭像 */
+        .modal-avatar-img { 
+            width: 150px; height: 150px; z-index: 10; 
+            border: none; background: transparent; clip-path: none; box-shadow: none;
+            object-fit: contain; margin-bottom: -15px; /* 營造沉底感 */
+            filter: drop-shadow(0 -5px 15px currentColor) grayscale(0.2); 
+        }
+        .domain-icon-bg { 
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: var(--font-title); font-weight: 900; font-size: 16rem; 
+            opacity: 0.15; z-index: 0; text-shadow: 0 0 25px currentColor; 
+        }
+        
+        /* 🔥 2. 空間重力釋放：垂直均勻分佈 🔥 */
+        .card-info-area { 
+            padding: 15px; flex: 1; display: flex; flex-direction: column; 
+            justify-content: space-evenly; /* 自動均勻分配空白 */
+            align-items: center; overflow: hidden;
+        }
+        
+        /* 動態火焰能量條 */
+        .curse-fire-bar {
+            width: 100%; height: 20px; background: rgba(0,0,0,0.8);
+            border: 1px solid rgba(255,255,255,0.15); border-radius: 4px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,1); position: relative; overflow: hidden;
+        }
+        .curse-fire-fill {
+            height: 100%; background: linear-gradient(90deg, rgba(0,0,0,0.5), currentColor);
+            box-shadow: 0 0 15px currentColor; position: relative; transform-origin: left;
+            animation: fireCharge 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .curse-fire-texture {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.3'/%3E%3C/svg%3E");
+            mix-blend-mode: overlay; opacity: 0.8; animation: fireFlicker 0.4s infinite alternate;
+        }
+        @keyframes fireCharge { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        @keyframes fireFlicker { from { opacity: 0.5; transform: translateY(-1px); } to { opacity: 0.9; transform: translateY(1px); } }
+
+        /* 戰術儀表板 (不再強制貼底) */
+        .battle-dashboard {
+            width: 100%; padding-top: 15px; border-top: 1px dashed rgba(255,255,255,0.15); 
+        }
+        .dash-box {
+            background: rgba(255,255,255,0.02); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+            border-top: 1px solid rgba(255,255,255,0.15); border-bottom: 2px solid currentColor;
+            border-radius: 4px; padding: 10px 2px; text-align: center; 
+            box-shadow: inset 0 -5px 15px rgba(0,0,0,0.4), 0 5px 10px rgba(0,0,0,0.2); transition: 0.3s;
+        }
+
+        .history-list::-webkit-scrollbar { width: 4px; }
+        .history-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+        .history-item { font-size: 0.85rem; color: #eee; background: rgba(0,0,0,0.3); padding: 8px 10px; margin-bottom: 6px; border-left: 3px solid #444; display: flex; justify-content: space-between; align-items: center; font-family: var(--font-main); font-weight: 700; border-radius: 0 4px 4px 0;}
+        .match-icon { font-family: var(--font-title); font-weight: 900; font-size: 1.1rem; color: currentColor; opacity: 0.9;}
+        .match-score { font-family: var(--font-title); font-weight: 900; font-size: 1.2rem; text-shadow: 0 0 5px currentColor;}
+
+        .modal-action-bottom {
+            background: rgba(0,0,0,0.8); text-align: center; padding: 12px;
+            font-family: var(--font-main); font-weight: 900; letter-spacing: 4px; font-size: 0.9rem; color: #888 !important;
+            cursor: pointer; border-top: 1px solid rgba(255,255,255,0.1); position: relative; z-index: 10; transition: 0.2s;
+        }
+        .modal-action-bottom:active { background: rgba(255,255,255,0.1); color: #fff !important; }
+
+        @media (max-width: 768px) {
+            .header-box { padding: 15px 0 5px 0; }
+            .title-card { font-size: 1.6rem; letter-spacing: 2px; }
+            .sub-title { font-size: 0.65rem; letter-spacing: 2px; }
+            .deco-corner-text { display: none; }
+
+            .col-clan-score { display: none !important; }
+            .col-pilot { width: 70%; padding-left: 0; }
+            .col-sync { width: 18%; }
+            .col-rank { width: 12%; }
+            
+            .list-name { font-size: 1.15rem; white-space: normal; line-height: 1.2; letter-spacing: 0; }
+            .list-score { font-size: 1.3rem; }
+            .rank-badge-box { width: 30px; height: 30px; font-size: 1.1rem; }
+            .rank-1-style { font-size: 1.3rem; }
+            .team-badge, .domain-badge, .stamp-badge { padding: 2px 5px; font-size: 0.6rem; letter-spacing: 0; }
+
+            .clan-card { padding: 15px; }
+            .clan-name { font-size: 1.8rem; }
+            .clan-score { font-size: 2.5rem; }
+            
+            /* 手機版 Modal 稍微縮小頭像 */
+            .card-visual-area { height: 26%; min-height: 140px; }
+            .modal-avatar-img { width: 130px; height: 130px; margin-bottom: -10px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="cyber-grid-floor"></div>
+    <div class="cyber-city-bg"></div>
+    <div class="giant-watermark">死滅洄游</div>
+    
+    <div id="loadingOverlay"><div class="loader-text">系統連線中...</div></div>
+    
+    <div id="playerModal" class="modal"></div>
+
+    <div class="sticky-controls">
+        <div class="header-box">
+            <div class="deco-corner-text deco-tl" style="color:var(--neon-cyan); opacity:0.5; font-size:0.6rem; position:absolute; top:10px; left:15px; font-family:monospace;">CULLING_GAME<br>SYS_ONLINE</div>
+            <div class="deco-corner-text deco-br" style="color:var(--neon-cyan); opacity:0.5; font-size:0.6rem; position:absolute; bottom:10px; right:15px; font-family:monospace; text-align:right;">PROTOCOL<br>V_FINAL</div>
+            <div class="title-card">死滅洄游<br>新春羽球咒術戰</div>
+            <div class="sub-title">SOLAR CUP LEADERBOARD</div>
+        </div>
+
+        <div class="mode-switch">
+            <button class="mode-btn active" id="btn-solo" onclick="switchMode('solo')">個人死滅榜</button>
+            <button class="mode-btn" id="btn-clan" onclick="switchMode('clan')">御三家勢力</button>
+        </div>
+
+        <div id="solo-tools">
+            <div class="filter-container">
+                <div class="filter-group">
+                    <button class="filter-btn btn-special" onclick="filterTier('special')">特級</button>
+                    <button class="filter-btn btn-g1" onclick="filterTier('g1')">一級</button>
+                    <button class="filter-btn btn-g2" onclick="filterTier('g2')">二級</button>
+                    <button class="filter-btn btn-g3" onclick="filterTier('g3')">三級</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-solo" class="view-section active">
+        <div class="ladder-wrapper">
+            <div style="padding: 4px 15px; font-size: 0.7rem; margin-bottom: 8px; font-family: var(--font-main); font-weight: 900; color: #666; border-bottom: 1px solid rgba(255,255,255,0.1); letter-spacing: 2px;">全域術師數據 / 同步中...</div>
+            <table id="ladderTable">
+                <thead id="tableHead">
+                    <tr>
+                        <th class="col-rank">順位</th>
+                        <th class="col-pilot">術師情報</th>
+                        <th class="col-clan-score">陣營貢獻</th>
+                        <th class="col-sync">總咒力</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody" class="list-view"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="view-clan" class="view-section" style="display:none;">
+        <div class="clan-wrapper">
+            <div style="padding: 4px 15px; font-size: 0.7rem; color: #666; font-family: var(--font-main); font-weight: 900; border-bottom: 1px solid rgba(255,255,255,0.1); letter-spacing: 2px;">陣營結界總量 / 同步中...</div>
+            
+            <div class="clan-card clan-gojo">
+                <div class="giant-watermark" style="font-size: 12rem; color: transparent; -webkit-text-stroke: 2px var(--neon-cyan); left: 80%; top: 50%;">空</div>
+                <div class="clan-header">
+                    <div><div class="clan-name">五條家</div><div class="clan-desc">結界防區：A、D</div></div>
+                    <div class="clan-score-wrap"><div class="clan-score-label">總咒力輸出</div><div class="clan-score" id="score-gojo">0</div></div>
+                </div>
+                <div class="bar-bg"><div class="bar-fill" id="bar-gojo"></div></div>
+                <div class="clan-members-wrapper">
+                    <div class="clan-members-title">所屬術師陣容</div>
+                    <div class="clan-members-list" id="members-gojo"></div>
+                </div>
+            </div>
+
+            <div class="clan-card clan-zenin">
+                <div class="giant-watermark" style="font-size: 12rem; color: transparent; -webkit-text-stroke: 2px var(--neon-green); left: 80%; top: 50%;">影</div>
+                <div class="clan-header">
+                    <div><div class="clan-name">禪院家</div><div class="clan-desc">結界防區：B、E</div></div>
+                    <div class="clan-score-wrap"><div class="clan-score-label">總咒力輸出</div><div class="clan-score" id="score-zenin">0</div></div>
+                </div>
+                <div class="bar-bg"><div class="bar-fill" id="bar-zenin"></div></div>
+                <div class="clan-members-wrapper">
+                    <div class="clan-members-title">所屬術師陣容</div>
+                    <div class="clan-members-list" id="members-zenin"></div>
+                </div>
+            </div>
+
+            <div class="clan-card clan-kamo">
+                <div class="giant-watermark" style="font-size: 12rem; color: transparent; -webkit-text-stroke: 2px var(--neon-magenta); left: 80%; top: 50%;">血</div>
+                <div class="clan-header">
+                    <div><div class="clan-name">加茂家</div><div class="clan-desc">結界防區：C、F</div></div>
+                    <div class="clan-score-wrap"><div class="clan-score-label">總咒力輸出</div><div class="clan-score" id="score-kamo">0</div></div>
+                </div>
+                <div class="bar-bg"><div class="bar-fill" id="bar-kamo"></div></div>
+                <div class="clan-members-wrapper">
+                    <div class="clan-members-title">所屬術師陣容</div>
+                    <div class="clan-members-list" id="members-kamo"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sticky-footer" id="mainFooter">
+        <div class="footer-clan fc-gojo">
+            <span class="footer-clan-name">五條家</span>
+            <span class="footer-clan-score" id="footer-score-gojo">0</span>
+        </div>
+        <div class="footer-clan fc-zenin">
+            <span class="footer-clan-name">禪院家</span>
+            <span class="footer-clan-score" id="footer-score-zenin">0</span>
+        </div>
+        <div class="footer-clan fc-kamo">
+            <span class="footer-clan-name">加茂家</span>
+            <span class="footer-clan-score" id="footer-score-kamo">0</span>
+        </div>
+    </div>
+
+    <script>
+        const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1yUXIzrq0lnmSVnlWQ_PYnflcUuLBChioMClgf5nu9Us/export?format=csv";
+        let currentFilter = 'all';
+        let globalPlayers = [];
+        let clanScores = { gojo: 0, zenin: 0, kamo: 0 };
+
+        window.addEventListener('scroll', () => {
+            const headerBox = document.querySelector('.header-box');
+            if (window.scrollY > 30) { headerBox.classList.add('scrolled-hide'); } 
+            else { headerBox.classList.remove('scrolled-hide'); }
+        });
+
+        function switchMode(mode) {
+            const viewSolo = document.getElementById("view-solo");
+            const viewClan = document.getElementById("view-clan");
+            const btnSolo = document.getElementById("btn-solo");
+            const btnClan = document.getElementById("btn-clan");
+            const soloTools = document.getElementById("solo-tools");
+            const mainFooter = document.getElementById("mainFooter");
+
+            if (mode === 'solo') {
+                viewSolo.style.display = "block"; viewClan.style.display = "none";
+                btnSolo.classList.add("active"); btnClan.classList.remove("active");
+                soloTools.style.display = "block"; mainFooter.style.display = "flex"; filterTier('all'); 
+            } else {
+                viewSolo.style.display = "none"; viewClan.style.display = "block";
+                btnClan.classList.add("active"); btnSolo.classList.remove("active");
+                soloTools.style.display = "none"; mainFooter.style.display = "none"; renderClans();
+            }
+        }
+
+        function getPlayerDomain(seedStr) {
+            const domains = [
+                { name: "伏魔御廚子", mark: "廚", color: "var(--neon-magenta)" },
+                { name: "無量空處", mark: "空", color: "var(--neon-cyan)" },
+                { name: "嵌合暗翳庭", mark: "影", color: "var(--neon-green)" },
+                { name: "坐殺博徒", mark: "賭", color: "var(--neon-cyan)" },
+                { name: "誅伏賜死", mark: "罪", color: "var(--neon-cyan)" },
+                { name: "蓋棺鐵圍山", mark: "炎", color: "var(--neon-magenta)" },
+                { name: "真贋相愛", mark: "劍", color: "var(--neon-purple)" },
+                { name: "胎藏遍野", mark: "怨", color: "var(--neon-purple)" },
+                { name: "自閉圓頓裹", mark: "觸", color: "var(--neon-cyan)" },
+                { name: "蕩蘊平線", mark: "海", color: "var(--neon-cyan)" },
+                { name: "朵頤光海", mark: "花", color: "var(--neon-green)" },
+                { name: "萬雷天牢", mark: "雷", color: "var(--neon-cyan)" },
+                { name: "冰凝絕海", mark: "冰", color: "var(--neon-cyan)" },
+                { name: "血塗極界", mark: "血", color: "var(--neon-magenta)" },
+                { name: "幻獸琥珀", mark: "獸", color: "var(--neon-cyan)" },
+                { name: "冥府之門", mark: "冥", color: "var(--neon-purple)" },
+                { name: "百鬼夜行", mark: "鬼", color: "var(--neon-purple)" },
+                { name: "森羅萬象", mark: "森", color: "var(--neon-green)" },
+                { name: "鏡花水月", mark: "幻", color: "var(--neon-cyan)" },
+                { name: "虛數空間", mark: "虛", color: "var(--neon-purple)" }
+            ];
+            let hash = 0;
+            for (let i = 0; i < seedStr.length; i++) { hash = seedStr.charCodeAt(i) + ((hash << 5) - hash); }
+            return domains[Math.abs(hash) % domains.length];
+        }
+
+        window.onload = () => { fetchData(); setInterval(fetchData, 30000); };
+
+        async function fetchData() {
+            try {
+                const response = await fetch(SHEET_CSV_URL + "&t=" + new Date().getTime());
+                const csvText = await response.text();
+                Papa.parse(csvText, {
+                    header: false, skipEmptyLines: true,
+                    complete: function(results) { processData(results.data); }
+                });
+            } catch (err) {
+                console.error("結界連線失敗:", err);
+                document.getElementById('loadingOverlay').innerHTML = '<div class="loader-text" style="color:var(--neon-magenta);">連線崩壞</div>';
+            }
+        }
+
+        function processData(rows) {
+            if (!rows || rows.length < 1) return;
+
+            const players = []; clanScores = { gojo: 0, zenin: 0, kamo: 0 };
+            let colName = 0; let colGrade = 1; let colClan = -1; let colTotal = -1; let colClanTotal = -1;
+            let matchCols = [];
+
+            for (let r = 0; r < Math.min(5, rows.length); r++) {
+                for (let c = 0; c < rows[r].length; c++) {
+                    let rawText = (rows[r][c] || "").toString().trim();
+                    let checkText = rawText.replace(/\s+/g, ""); 
+                    if (!checkText) continue;
+
+                    if (checkText.includes("姓名") || checkText.toUpperCase().includes("NAME")) colName = c;
+                    else if (checkText.includes("等級") || checkText.includes("術師")) colGrade = c;
+                    else if (checkText === "陣營" || checkText === "家族") colClan = c;
+                    else if (checkText === "總分" || checkText === "總積分" || checkText.toUpperCase() === "TOTAL") colTotal = c;
+                    else if (checkText === "家族積分" || checkText === "家族分") colClanTotal = c;
+                    else if (checkText.includes("同級") || checkText.includes("跨級") || checkText.includes("領域") || checkText.includes("賽程")) {
+                        if (!matchCols.find(mc => mc.index === c)) matchCols.push({ index: c, name: rawText });
+                    }
+                }
+            }
+
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i]; if (!row || row.length === 0) continue; 
+                
+                const name = (row[colName] || "").toString().trim();
+                if (!name || name.includes("姓名") || name.toUpperCase().includes("NAME")) continue;
+                
+                const rawGrade = (row[colGrade] || "").toString().trim();
+                let grade = ""; let team = "";
+                if (rawGrade.includes("特級")) { grade = "特級"; team = "進階組"; }
+                else if (rawGrade.includes("一級")) { grade = "一級"; team = "進階組"; }
+                else if (rawGrade.includes("二級")) { grade = "二級"; team = "初階組"; }
+                else if (rawGrade.includes("三級")) { grade = "三級"; team = "初階組"; }
+                if (grade === "") continue; 
+                
+                let playerClan = colClan !== -1 ? (row[colClan] || "").toString().trim() : "";
+                const history = []; let calculatedTotal = 0; let calculatedClanTotal = 0;
+
+                for (let mc of matchCols) {
+                    const cellVal = row[mc.index] ? row[mc.index].toString().trim() : "";
+                    const cleanVal = cellVal.replace(/[^\d.-]/g, ''); 
+                    if (cleanVal !== "") {
+                        const scoreVal = parseInt(cleanVal, 10);
+                        if (!isNaN(scoreVal)) {
+                            history.push({ match: mc.name, score: scoreVal });
+                            calculatedTotal += scoreVal;
+                            if (mc.name.includes("領域")) calculatedClanTotal += scoreVal;
+                        }
+                    }
+                }
+                
+                let finalScore = calculatedTotal;
+                if (colTotal !== -1) {
+                     const cellVal = (row[colTotal] || "").toString().replace(/[^\d.-]/g, '');
+                     if (cellVal !== "") {
+                         const explicitTotal = parseInt(cellVal, 10);
+                         if(!isNaN(explicitTotal)) finalScore = explicitTotal;
+                     }
+                }
+
+                let clanContribution = calculatedClanTotal; 
+                if (colClanTotal !== -1) {
+                    const cellVal = (row[colClanTotal] || "").toString().replace(/[^\d.-]/g, '');
+                    if (cellVal !== "") {
+                        const explicitClanTotal = parseInt(cellVal, 10);
+                        if(!isNaN(explicitClanTotal)) clanContribution = explicitClanTotal;
+                    }
+                }
+
+                if (playerClan.includes("五條")) clanScores.gojo += clanContribution;
+                else if (playerClan.includes("禪院")) clanScores.zenin += clanContribution;
+                else if (playerClan.includes("加茂")) clanScores.kamo += clanContribution;
+
+                const uid = "P" + String(players.length + 1).padStart(2, '0');
+                const avatarUrl = `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(uid + name)}&backgroundColor=transparent`;
+                const domainConfig = getPlayerDomain(uid + name);
+
+                players.push({ 
+                    id: uid, name: name, grade: grade, team: team, score: finalScore, 
+                    history: history, clan: playerClan, clanContribution: clanContribution,
+                    avatar: avatarUrl, domain: domainConfig
+                });
+            }
+            
+            players.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                if (b.clanContribution !== a.clanContribution) return b.clanContribution - a.clanContribution;
+                return a.id.localeCompare(b.id);
+            });
+
+            let currentRank = 1;
+            players.forEach((p, index) => {
+                if (index > 0) {
+                    const prev = players[index - 1];
+                    if (p.score < prev.score || p.clanContribution < prev.clanContribution) currentRank = index + 1;
+                }
+                p.globalRank = currentRank; 
+            });
+
+            globalPlayers = players; renderSolo(globalPlayers); updateFooterScores(); 
+            if(document.getElementById("view-clan").style.display === "block") renderClans();
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+
+        function renderClans() {
+            const maxScore = Math.max(clanScores.gojo, clanScores.zenin, clanScores.kamo, 100);
+            animateNumber("score-gojo", clanScores.gojo); animateNumber("score-zenin", clanScores.zenin); animateNumber("score-kamo", clanScores.kamo);
+            setTimeout(() => {
+                document.getElementById("bar-gojo").style.width = (clanScores.gojo / maxScore * 100) + "%";
+                document.getElementById("bar-zenin").style.width = (clanScores.zenin / maxScore * 100) + "%";
+                document.getElementById("bar-kamo").style.width = (clanScores.kamo / maxScore * 100) + "%";
+            }, 100);
+
+            const renderMemberList = (clanKeyword, elementId, colorVar) => {
+                const members = globalPlayers.filter(p => p.clan && p.clan.includes(clanKeyword))
+                                             .sort((a, b) => b.clanContribution - a.clanContribution);
+                const container = document.getElementById(elementId);
+                
+                if (members.length === 0) {
+                    container.innerHTML = '<span style="color:#555; font-size:0.8rem;">目前無術師駐守</span>';
+                    return;
+                }
+                
+                container.innerHTML = members.map(m => `
+                    <div class="clan-member-badge" style="color: ${colorVar};">
+                        <span class="cm-name">${m.name}</span>
+                        <span class="cm-score">+${m.clanContribution}</span>
+                    </div>
+                `).join('');
+            };
+
+            renderMemberList("五條", "members-gojo", "var(--neon-cyan)");
+            renderMemberList("禪院", "members-zenin", "var(--neon-green)");
+            renderMemberList("加茂", "members-kamo", "var(--neon-magenta)");
+        }
+
+        function updateFooterScores() {
+            animateNumber("footer-score-gojo", clanScores.gojo); animateNumber("footer-score-zenin", clanScores.zenin); animateNumber("footer-score-kamo", clanScores.kamo);
+        }
+
+        function animateNumber(id, end) {
+            const el = document.getElementById(id); let start = parseInt(el.innerText) || 0; 
+            if(start === end) return; const step = Math.max(1, Math.floor(Math.abs(end - start)/20)); const isUp = end > start;
+            const timer = setInterval(() => { 
+                start += isUp ? step : -step; 
+                if((isUp && start >= end) || (!isUp && start <= end)) { start = end; clearInterval(timer); } el.innerText = start; 
+            }, 20);
+        }
+
+        function renderSolo(pilots) {
+            const container = document.getElementById("tableBody");
+            container.innerHTML = "";
+            const maxScore = pilots.length > 0 ? Math.max(...pilots.map(p => p.score)) : 1;
+
+            pilots.forEach((p) => {
+                let rank = p.globalRank; 
+                let gradeColor = "var(--color-g3)"; let gradeClass = "grade-g3"; let badgeClass = "badge-g3";
+                if(p.grade.includes("特級")) { gradeColor = "var(--color-special)"; gradeClass = "grade-special"; badgeClass = "badge-special"; }
+                else if(p.grade.includes("一級")) { gradeColor = "var(--color-g1)"; gradeClass = "grade-g1"; badgeClass = "badge-g1"; }
+                else if(p.grade.includes("二級")) { gradeColor = "var(--color-g2)"; gradeClass = "grade-g2"; badgeClass = "badge-g2"; }
+                
+                let rankClass = "rank-badge-box";
+                if (rank === 1) rankClass += " rank-1-style"; else if (rank <= 5) rankClass += " rank-top5-style"; else if (rank <= 10) rankClass += " rank-top10-style";
+
+                const tr = document.createElement("tr");
+                tr.className = `row-${gradeClass.replace('grade-','')}`; tr.dataset.tier = gradeClass.replace('grade-','');
+                tr.onclick = () => openModal(p, rank, gradeClass, gradeColor);
+
+                let clanBadge = p.clan ? `<span class="stamp-badge">${p.clan}印</span>` : '';
+                let gradeBadge = `<span class="team-badge ${badgeClass}">${p.grade}</span>`;
+                let domainBadge = `<span class="domain-badge ${badgeClass}"><span style="font-family:var(--font-title); font-size:0.9rem;">${p.domain.mark}</span> ${p.domain.name}</span>`;
+                let rankText = rank < 10 ? '0'+rank : rank;
+
+                tr.innerHTML = `
+                    <td class="col-rank list-only"><div class="${rankClass}">${rankText}</div></td>
+                    <td class="col-pilot list-only">
+                        <div style="display:flex; align-items:center; gap:10px; width:100%;">
+                            <img src="${p.avatar}" class="list-avatar" style="border-color:${gradeColor};" alt="avatar">
+                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                                <span class="list-name" style="margin:0;">${p.name}</span> ${domainBadge} ${gradeBadge} ${clanBadge}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="col-clan-score list-only"><div class="list-clan-score">${p.clanContribution}</div></td>
+                    <td class="col-sync list-only"><div class="list-score" style="color:${gradeColor};">${p.score}</div></td>
+
+                    <div class="card-only" style="width: 100%; height: 100%; display: flex; flex-direction: column;">
+                        
+                        <div class="card-corner corner-tl" style="color:${gradeColor};"></div>
+                        <div class="card-corner corner-tr" style="color:${gradeColor};"></div>
+                        <div class="card-corner corner-bl" style="color:${gradeColor};"></div>
+                        <div class="card-corner corner-br" style="color:${gradeColor};"></div>
+
+                        <div class="card-rank-ribbon" style="background:${gradeColor}; color:#000;">NO. ${rankText}</div>
+
+                        <div style="display:flex; justify-content: flex-end; align-items: center; gap:8px; margin-bottom: 15px; position:relative; z-index:2; min-height: 22px;">
+                            ${gradeBadge}
+                            ${clanBadge}
+                        </div>
+                        
+                        <div class="card-name-area">
+                            <div class="card-avatar-wrapper" style="color:${gradeColor};">
+                                <img src="${p.avatar}" class="card-avatar" alt="avatar">
+                            </div>
+                            <div class="card-name-group" style="display:flex; flex-direction:column; align-items:flex-start; gap:6px;">
+                                <div class="card-name">${p.name}</div>
+                                ${domainBadge}
+                            </div>
+                        </div>
+
+                        <div class="energy-bar-container" style="height:6px; margin:5px 0 12px 0;">
+                            <div class="energy-fill" style="width: ${(p.score/maxScore)*100}%; background:${gradeColor}; animation:none; box-shadow:none;"></div>
+                        </div>
+                        
+                        <div class="stats-hud">
+                            <div class="hud-label">貢獻分 <span class="hud-val" style="color:#ddd;">${p.clanContribution}</span></div>
+                            <div class="hud-deco-text">&lt; SYNC_ACTIVE &gt;</div>
+                            <div class="hud-label" style="align-items: flex-end;">咒力總量 <span class="hud-val" style="color:${gradeColor};">${p.score}</span></div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(tr);
+            });
+            
+            applyCurrentFilter();
+        }
+
+        function filterTier(tier) {
+            currentFilter = tier;
+            document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+            if (tier !== 'all') { if(document.querySelector('.btn-' + tier)) document.querySelector('.btn-' + tier).classList.add("active"); }
+            const body = document.getElementById("tableBody"); const head = document.getElementById("tableHead");
+            if (tier === 'all') { body.className = "list-view"; head.style.display = "table-header-group"; } 
+            else { body.className = "card-view"; head.style.display = "none"; }
+            applyCurrentFilter();
+        }
+
+        function applyCurrentFilter() {
+            const body = document.getElementById("tableBody"); const isListView = body.classList.contains("list-view");
+            document.querySelectorAll("#tableBody tr").forEach(tr => {
+                const matchTier = (currentFilter === 'all') || (tr.dataset.tier === currentFilter);
+                tr.style.display = matchTier ? (isListView ? "table-row" : "flex") : "none";
+            });
+        }
+
+        function toggleFlip(e) {
+            if(e) e.stopPropagation();
+            const wrapper = document.getElementById("tiltCardWrapper");
+            if(wrapper) wrapper.classList.toggle("is-flipped");
+        }
+
+        document.getElementById("playerModal").addEventListener('click', function(e) {
+            if (e.target === this) { closeModal(); }
+        });
+
+        function openModal(p, rank, gradeClass, gradeColor) {
+            const modal = document.getElementById("playerModal");
+            modal.classList.remove("flash-active"); void modal.offsetWidth; modal.classList.add("flash-active");
+            
+            let rankBg = "normal";
+            if(rank === 1) rankBg = "1"; else if(rank <= 5) rankBg = "top5"; else if(rank <= 10) rankBg = "top10";
+            modal.dataset.rankBg = rankBg;
+
+            let battleCount = p.history ? p.history.length : 0;
+            let avgScore = battleCount > 0 ? (p.score / battleCount).toFixed(1) : "0.0";
+            let winCount = 0;
+
+            let historyHTML = "";
+            if(p.history && p.history.length > 0) {
+                historyHTML = p.history.map(record => {
+                    let matchIcon = "戰"; 
+                    let name = record.match || "";
+                    let s = record.score || 0;
+
+                    if ((name.includes("同級") || name.includes("跨級")) && s >= 21) { winCount++; } 
+                    else if (name.includes("領域") && s >= 40) { winCount++; }
+
+                    if (name.includes("同級")) matchIcon = "鬥";
+                    else if (name.includes("跨級")) matchIcon = "亂";
+                    else if (name.includes("領域")) matchIcon = "域";
+                    return `
+                    <div class="history-item" style="border-left-color:${gradeColor};">
+                        <span class="match-name"><span class="match-icon" style="color:${gradeColor};">${matchIcon}</span> ${name}</span>
+                        <span class="match-score" style="color:${gradeColor};">+${s}</span>
+                    </div>`;
+                }).join('');
+            } else {
+                historyHTML = '<div class="history-item" style="border-left-color:#555; justify-content:center;"><span style="color:#777;">暫無戰鬥紀錄</span></div>';
+            }
+
+            let energyPercentage = Math.min(100, (p.score / 244) * 100);
+
+            modal.innerHTML = `
+                <div class="modal-card-wrapper" id="tiltCardWrapper">
+                    <div class="card-flipper">
+                        
+                        <div class="card-face card-front ${gradeClass}" style="border-color:${gradeColor};">
+                            <div class="close-modal" onclick="closeModal(event)">✕</div>
+                            
+                            <div class="card-visual-area" style="color:${gradeColor};">
+                                <div class="domain-icon-bg">${p.domain.mark}</div>
+                                <div class="avatar-glow-base"></div>
+                                <img src="${p.avatar}" class="modal-avatar-img" alt="Avatar">
+                            </div>
+                            
+                            <div class="card-info-area">
+                                
+                                <div style="display:flex; flex-direction:column; gap:6px; align-items: center; text-align: center; width: 100%;">
+                                    <div class="info-name" style="margin:0; font-family:var(--font-title); font-weight:900; font-size:clamp(1.8rem, 7vw, 2.2rem); color:#fff; letter-spacing: 2px; text-shadow: 0 0 8px currentColor;">${p.name}</div>
+                                    <div class="domain-badge badge-g1" style="font-size:0.75rem; margin:0; color:${gradeColor}; border-color:${gradeColor}; background:rgba(255,255,255,0.05);"><span style="font-family:var(--font-title); font-size:1rem;">${p.domain.mark}</span> 領域展開：${p.domain.name}</div>
+                                </div>
+                                
+                                <div class="info-meta" style="font-size:0.8rem; display:flex; justify-content:center; gap:12px; font-weight:bold; color:#aaa; width: 100%;">
+                                    <span style="color:${gradeColor}; text-shadow:0 0 5px ${gradeColor};">${p.grade}</span> | <span>ID: ${p.id}</span> | <span style="color:var(--neon-magenta);">${p.clan ? '所屬：' + p.clan : '無所屬'}</span>
+                                </div>
+
+                                <div style="width: 100%; position: relative; z-index: 2;">
+                                    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4px;">
+                                        <span style="font-size: 0.65rem; color: #888; letter-spacing: 2px; font-weight: bold;">咒力解放率</span>
+                                        <span style="font-family: var(--font-title); font-size: 1.8rem; color: ${gradeColor}; font-weight: 900; line-height: 1; text-shadow: 0 0 15px ${gradeColor};">${p.score}<span style="font-size:0.7rem; color:#666; text-shadow:none;"> / 244 MAX</span></span>
+                                    </div>
+                                    <div class="curse-fire-bar" style="color: ${gradeColor};">
+                                        <div class="curse-fire-fill" style="width: ${energyPercentage}%;">
+                                            <div class="curse-fire-texture"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="battle-dashboard">
+                                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
+                                        <div class="dash-box" style="color:${gradeColor};">
+                                            <div style="font-size: 0.6rem; color: #888; margin-bottom: 3px; font-weight: bold; letter-spacing: 1px;">出戰次數</div>
+                                            <div style="font-family: var(--font-title); font-size: clamp(1.1rem, 4vw, 1.4rem); color: #eee; font-weight: 900;">${battleCount}<span style="font-size: 0.7rem; color: #666;"> 戰</span></div>
+                                        </div>
+                                        <div class="dash-box" style="color:${gradeColor};">
+                                            <div style="font-size: 0.6rem; color: #888; margin-bottom: 3px; font-weight: bold; letter-spacing: 1px;">總勝場數</div>
+                                            <div style="font-family: var(--font-title); font-size: clamp(1.1rem, 4vw, 1.4rem); color: ${gradeColor}; font-weight: 900; text-shadow: 0 0 8px currentColor;">${winCount}<span style="font-size: 0.7rem; color: #666;"> 勝</span></div>
+                                        </div>
+                                        <div class="dash-box" style="color:${gradeColor};">
+                                            <div style="font-size: 0.6rem; color: #888; margin-bottom: 3px; font-weight: bold; letter-spacing: 1px;">平均輸出</div>
+                                            <div style="font-family: var(--font-title); font-size: clamp(1.1rem, 4vw, 1.4rem); color: #eee; font-weight: 900;">${avgScore}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="modal-action-bottom" style="border-top-color:${gradeColor};" onclick="toggleFlip(event)">展開履歷 ⤾</div>
+                        </div>
+
+                        <div class="card-face card-back ${gradeClass}" style="border-color:${gradeColor};">
+                            <div class="close-modal" onclick="closeModal(event)">✕</div>
+                            
+                            <div style="padding: 20px 15px 10px 15px; flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative;">
+                                <div class="giant-watermark" style="font-size: 12rem; opacity: 0.05; left: 50%; top: 50%; color:${gradeColor}; -webkit-text-stroke: 0;">戰</div>
+                                
+                                <div class="history-title" style="justify-content: center; margin-bottom: 8px; flex-direction: column; align-items: center; gap: 5px; position:relative; z-index:2;">
+                                    <span style="color:${gradeColor}; font-family: var(--font-title); font-size: 1.3rem; letter-spacing: 4px; text-shadow: 0 0 10px ${gradeColor};">討伐履歷</span>
+                                    <span style="color:#aaa; font-size: 0.7rem;">${p.name} - 合計 ${p.history.length} 戰</span>
+                                </div>
+                                
+                                <div class="history-list" style="flex: 1; position:relative; z-index:2; overflow-y:auto;">
+                                    ${historyHTML}
+                                </div>
+                            </div>
+
+                            <div class="modal-action-bottom" style="border-top-color:${gradeColor};" onclick="toggleFlip(event)">⤿ 返回情報</div>
+                        </div>
+
+                    </div>
+                </div>
+            `;
+            
+            modal.style.display = "flex";
+            const wrapper = document.getElementById("tiltCardWrapper");
+            
+            if (window.matchMedia("(pointer: fine)").matches) {
+                modal.onmousemove = (e) => {
+                    const rect = wrapper.getBoundingClientRect();
+                    wrapper.style.transform = `perspective(1500px) rotateX(${((e.clientY - rect.top - rect.height/2)/rect.height/2)*-10}deg) rotateY(${((e.clientX - rect.left - rect.width/2)/rect.width/2)*10}deg)`;
+                };
+                modal.onmouseleave = () => wrapper.style.transform = `perspective(1500px) rotateX(0deg) rotateY(0deg)`;
+            }
+        }
+        
+        function closeModal(e) { 
+            if(e) e.stopPropagation(); 
+            document.getElementById("playerModal").style.display = "none"; 
+            const wrapper = document.getElementById("tiltCardWrapper");
+            if (wrapper) wrapper.classList.remove("is-flipped");
+        }
+    </script>
+</body>
+</html>
